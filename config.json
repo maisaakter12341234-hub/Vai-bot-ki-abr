@@ -25,16 +25,16 @@
     "ignoreCommand": []
   },
   "adminBot": [
-    "61593801485340"
+    "61597458226020"
   ],
   "developer": [
-    "61593801485340"
+    "61597458226020"
   ],
   "vipuser": [
-    "61593801485340"
+    "61597458226020"
   ],
   "author": "0xᴍʀᴋꫝɴɢ_ᴛᴀɴꫝɴ-ɪꜱʟᴀᴍ",
-  "botName": "ᴋɴꫝɢʜᴛʙᴏᴛ",
+  "botName": "ɴꫝᴅᴜ x ʙᴏᴛ",
   "owner": "ᴋɴꫝɢʜᴛʙᴏᴛᴍᴀᴅᴇ ʙʏ 0xᴍʀᴋꫝɴɢ_ᴛᴀɴꫝɴ-ɪꜱʟᴀᴍ",
   "version": "V1",
   "supportGroup": {
@@ -88,7 +88,7 @@
     "whiteListIds": [],
     "notes": "if you enable this feature, only the ids in the whiteListIds section can use the bot"
   },
-  "nickNameBot": "ᴋɴꫝɢʜᴛʙᴏᴛ",
+  "nickNameBot": "ɴꫝᴅᴜ x ʙᴏᴛ",
   "prefix": "(",
   "typingIndicator": {
     "enable": true,
