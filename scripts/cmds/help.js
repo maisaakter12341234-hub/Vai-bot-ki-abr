@@ -1,237 +1,201 @@
-const axios = require("axios");
-const { getPrefix } = global.utils;
-const { commands } = global.KnightBot;
+const fs = require("fs-extra");
+const path = require("path");
+const axios = require("axios"); // ★ https বাদ দিয়ে axios ব্যবহার করা হলো
 
-const FOLDER_ID = "1Z7l0gyGeoladQdvVsJpwG8W16UXTMhOX";
-const CATEGORIES_PER_PAGE = 5;
-const AUTO_DELETE_MS = 120000;
+// --- Fonts ---
+const smallCapsMap = {
+  a:'ᴀ', b:'ʙ', c:'ᴄ', d:'ᴅ', e:'ᴇ', f:'ꜰ',
+  g:'ɢ', h:'ʜ', i:'ɪ', j:'ᴊ', k:'ᴋ', l:'ʟ',
+  m:'ᴍ', n:'ɴ', o:'ᴏ', p:'ᴘ', q:'ǫ', r:'ʀ',
+  s:'ꜱ', t:'ᴛ', u:'ᴜ', v:'ᴠ', w:'ᴡ', x:'x',
+  y:'ʏ', z:'ᴢ'
+};
 
-function valueOf(value, fallback = "") {
-	if (typeof value === "string") return value;
-	if (value && typeof value === "object") {
-		return value.en || value.bn || value.vi || Object.values(value)[0] || fallback;
-	}
-	return fallback;
-}
+const cmdFontMap = {
+  ...smallCapsMap,
+  '0':'⁰','1':'¹','2':'²','3':'³','4':'⁴',
+  '5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'
+};
 
-function clean(value) {
-	return String(value || "").replace(/\s+/g, " ").trim();
-}
+const toSmallCaps = t =>
+  t.toLowerCase().split("").map(c => smallCapsMap[c] || c).join("");
 
-function roleText(role) {
-	const labels = ["All users", "Group admin", "Bot admin", "Bot owner", "Bot developer"];
-	return labels[role] || "All users";
-}
-
-function getAllCommands() {
-	const list = [];
-	for (const [key, cmd] of commands) {
-		if (!cmd || !cmd.config) continue;
-		const c = cmd.config;
-		const name = clean(c.name || key);
-		if (!name) continue;
-		list.push({
-			name,
-			category: clean(c.category || "UNCATEGORIZED").toUpperCase(),
-			shortDescription: clean(valueOf(c.shortDescription, valueOf(c.description, valueOf(c.longDescription, "")))),
-			aliases: Array.isArray(c.aliases) ? c.aliases.map(clean).filter(Boolean) : [],
-			version: clean(c.version || "4.0.0"),
-			role: Number.isInteger(c.role) ? c.role : 0,
-			countDown: c.countDown || 5,
-			author: clean(c.author || "Uɴᴋɴᴏᴡɴ"),
-			guide: valueOf(c.guide, "")
-		});
-	}
-	list.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
-	return list;
-}
-
-function groupByCategory(list) {
-	const categories = {};
-	for (const item of list) {
-		if (!categories[item.category]) {
-			categories[item.category] = [];
-		}
-		categories[item.category].push(item.name);
-	}
-	return categories;
-}
-
-function findCommand(list, input) {
-	const query = clean(input).toLowerCase();
-	if (!query) return null;
-	return list.find(item => item.name.toLowerCase() === query)
-		|| list.find(item => item.aliases.some(alias => alias.toLowerCase() === query))
-		|| null;
-}
-
-async function getRandomDriveAttachment(api, messageID) {
-	try {
-		if (messageID) api.setMessageReaction("🛜", messageID, () => {}, true);
-
-		const response = await axios.get(`https://drive.google.com/embeddedfolderview?id=${FOLDER_ID}`).catch(async () => {
-			return await axios.get(`https://docs.google.com/uc?export=list&id=${FOLDER_ID}`);
-		});
-
-		const htmlData = response.data;
-		const matches = [...htmlData.matchAll(/"([^"]+)"\s*,\s*\[\s*"([^"]+)"\s*,\s*([0-9]+)\s*,\s*"([^"]+)"/g)];
-
-		let fileId = "";
-		if (matches && matches.length > 0) {
-			const randomMatch = matches[Math.floor(Math.random() * matches.length)];
-			fileId = randomMatch[1];
-		} else {
-			const fallbackMatches = [...htmlData.matchAll(/\/file\/d\/([a-zA-Z0-9_-]+)\/view/g)];
-			if (fallbackMatches.length > 0) {
-				fileId = fallbackMatches[Math.floor(Math.random() * fallbackMatches.length)][1];
-			}
-		}
-
-		if (!fileId) {
-			if (messageID) api.setMessageReaction("❌", messageID, () => {}, true);
-			return [];
-		}
-
-		if (messageID) api.setMessageReaction("☃️", messageID, () => {}, true);
-		const downloadUrl = `https://docs.google.com/uc?export=download&id=${fileId}`;
-		const stream = await global.utils.getStreamFromURL(downloadUrl);
-		return stream ? [stream] : [];
-	} catch (err) {
-		console.error("Drive attachment error:", err);
-		if (messageID) api.setMessageReaction("❌", messageID, () => {}, true);
-		return [];
-	}
-}
-
-async function sendAutoDeleteMessage(api, event, message, body, replyMeta = null) {
-	const { messageID } = event;
-	const attachment = await getRandomDriveAttachment(api, messageID);
-	const payload = attachment.length ? { body, attachment } : { body };
-
-	message.reply(payload, (err, info) => {
-		if (err || !info || !info.messageID) {
-			if (messageID) api.setMessageReaction("❌", messageID, () => {}, true);
-			return;
-		}
-
-		if (messageID) api.setMessageReaction("🍃", messageID, () => {}, true);
-
-		if (replyMeta) {
-			global.KnightBot.onReply.set(info.messageID, {
-				commandName: "help",
-				messageID: info.messageID,
-				author: replyMeta.author,
-				page: replyMeta.page,
-				totalPages: replyMeta.totalPages
-			});
-		}
-
-		setTimeout(() => {
-			api.unsendMessage(info.messageID, () => {});
-			if (replyMeta) {
-				global.KnightBot.onReply.delete(info.messageID);
-			}
-		}, AUTO_DELETE_MS);
-	});
-}
-
-function buildDetailMessage(c, prefix) {
-	const aliasText = c.aliases.length ? c.aliases.join(", ") : "None";
-	const usage = clean(c.guide).replace(/\{pn\}/g, `${prefix}${c.name}`).replace(/\{(?:p|prefix)\}/g, prefix).replace(/\{(?:n|name)\}/g, c.name) || `${prefix}${c.name}`;
-
-	return `*ੈ✩‧₊˚ 𝐂𝐨𝐦𝐦𝐚𝐧𝐝 𝐃𝐞𝐭𝐚𝐢𝐥𝐬 *ੈ✩‧₊˚  
-
-ᥫ᭡ Nᴀᴍᴇ : ${c.name}
-ᥫ᭡ Cᴀᴛᴇɢᴏʀʏ : ${(c.category || "UNCATEGORIZED").toUpperCase()}
-ᥫ᭡ Dᴇsᴄʀɪᴘᴛɪᴏɴ : ${c.shortDescription || "N/A"}
-ᥫ᭡ Aʟɪᴀsᴇs : ${aliasText}
-ᥫ᭡ Vᴇʀsɪᴏɴ : ${c.version || "4.0.0"}
-ᥫ᭡ Pᴇʀᴍɪssɪᴏɴ : ${roleText(c.role)}
-ᥫ᭡ Cᴏᴏʟᴅᴏᴡɴ : ${c.countDown || 5}s
-ᥫ᭡ Aᴜᴛʜᴏʀ : ${c.author || "Uɴᴋɴᴏᴡɴ"}
-ᥫ᭡ Usᴀɢᴇ : ${usage}
-
-𓍢ִ໋🌷 Aᴜᴛᴏ ᴅᴇʟᴇᴛɪɴɢ ɪɴ 2 ᴍɪɴᴜᴛᴇs... ✨`;
-}
-
-function buildMenuMessage(list, page, prefix) {
-	const categories = groupByCategory(list);
-	const catNames = Object.keys(categories);
-	const totalCmds = list.length;
-	const totalPages = Math.max(1, Math.ceil(catNames.length / CATEGORIES_PER_PAGE));
-
-	if (page < 1 || page > totalPages) page = 1;
-
-	const pageCats = catNames.slice((page - 1) * CATEGORIES_PER_PAGE, page * CATEGORIES_PER_PAGE);
-
-	let helpText = `*ੈ✩‧₊˚ ᴋɴꫝɢʜᴛʙᴏᴛ 𝐇𝐞𝐥𝐩 *ੈ✩‧₊˚  \n\n`;
-	helpText += `🌸 Pᴀɢᴇ : ${page}/${totalPages} ✧ Tᴏᴛᴀʟ : ${totalCmds} Cᴍᴅs\n`;
-	helpText += `🌸 Pʀᴇғɪx : ${prefix}\n\n`;
-
-	pageCats.forEach((cat) => {
-		helpText += `𓍢ִ໋🌷͙֒ ✨ ── ${cat} ── ✨\n`;
-		const cmds = categories[cat];
-		helpText += `ᥫ᭡ ${cmds.join(" • ")}\n\n`;
-	});
-
-	helpText += `𓍢ִ໋🌷 Aᴜᴛᴏ ᴅᴇʟᴇᴛɪɴɢ ɪɴ 2 ᴍɪɴᴜᴛᴇs... ✨`;
-
-	return { helpText, page, totalPages };
-}
+const toCmdFont = t =>
+  t.toLowerCase().split("").map(c => cmdFontMap[c] || c).join("");
 
 module.exports = {
-	config: {
-		name: "help",
-		aliases: ["menu-base", "cmds-base"],
-		version: "1.0.0",
-		author: "0xᴍʀᴋꫝɴɢ_ᴛᴀɴꫝɴ-ɪꜱʟᴀᴍ",
-		countDown: 5,
-		role: 0,
-		category: "info",
-		shortDescription: "Show all available commands",
-		guide: "{pn} | {pn} <page> | {pn} <command>"
-	},
+  config: {
+    name: "help",
+    aliases: ["menu", "cmdsmenu"],
+    version: "6.2",
+    author: "𝗡𝗔𝗗𝗨",
+    shortDescription: "Show all commands or specific command info",
+    longDescription: "Display the full command list with category menu or detailed guide for a specific command.",
+    category: "system",
+    guide: {
+      en: "{pn} [command name]"
+    }
+  },
 
-	onStart: async function ({ api, message, args, event }) {
-		const prefix = getPrefix(event.threadID);
-		const list = getAllCommands();
-		const input = args.join(" ").trim();
+  onStart: async function ({ message, args, prefix }) {
+    const allCommands = global.GoatBot.commands;
+    const categories = {};
 
-		if (input && !/^\d+$/.test(input)) {
-			const c = findCommand(list, input);
-			if (c) {
-				const infoMsg = buildDetailMessage(c, prefix);
-				return sendAutoDeleteMessage(api, event, message, infoMsg);
-			}
-		}
+    const cleanCategoryName = (text) => {
+      if (!text) return "OTHERS";
+      return text
+        .normalize("NFKD")
+        .replace(/[^\w\s-]/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toUpperCase();
+    };
 
-		const requestedPage = parseInt(input, 10) || 1;
-		const { helpText, page, totalPages } = buildMenuMessage(list, requestedPage, prefix);
+    // --- organize commands ---
+    for (const [, cmd] of allCommands) {
+      if (!cmd?.config || cmd.config.name === "help") continue;
+      const cat = cleanCategoryName(cmd.config.category);
+      if (!categories[cat]) categories[cat] = [];
+      categories[cat].push(cmd.config.name);
+    }
 
-		return sendAutoDeleteMessage(api, event, message, helpText, {
-			author: event.senderID,
-			page,
-			totalPages
-		});
-	},
+    // --- video list ---
+    const videoURLs = [
+      "https://files.catbox.moe/pqk9vw.mp4",
+      "https://files.catbox.moe/rzskvk.mp4",
+      "https://files.catbox.moe/ul4tea.mp4",
+      "https://files.catbox.moe/tozvkt.mp4",
+      "https://files.catbox.moe/erh7tz.mp4",
+      "https://files.catbox.moe/rb3ko4.mp4",
+      "https://files.catbox.moe/4kfh9e.mp4",
+      "https://files.catbox.moe/l2lu5d.mp4",
+      "https://files.catbox.moe/1225st.mp4",
+      "https://files.catbox.moe/skinya.mp4"
+    ];
 
-	onReply: async function ({ api, message, event, Reply }) {
-		if (event.senderID !== Reply.author) return;
-		const body = clean(event.body);
-		if (!/^\d+$/.test(body)) return;
+    const cacheDir = path.join(__dirname, "cache");
+    if (!fs.existsSync(cacheDir)) fs.mkdirSync(cacheDir, { recursive: true });
 
-		const requestedPage = parseInt(body, 10);
-		if (requestedPage < 1 || requestedPage > Reply.totalPages) return;
+    const indexFile = path.join(cacheDir, "help_video_index.json");
+    let index = 0;
 
-		const prefix = getPrefix(event.threadID);
-		const list = getAllCommands();
-		const { helpText, page, totalPages } = buildMenuMessage(list, requestedPage, prefix);
+    if (fs.existsSync(indexFile)) {
+      try {
+        index = (JSON.parse(fs.readFileSync(indexFile)).index + 1) % videoURLs.length;
+      } catch {}
+    }
 
-		return sendAutoDeleteMessage(api, event, message, helpText, {
-			author: event.senderID,
-			page,
-			totalPages
-		});
-	}
+    fs.writeFileSync(indexFile, JSON.stringify({ index }));
+
+    const videoPath = path.join(cacheDir, `help_video_${index}.mp4`);
+    
+    // ★ ফিক্স: ভিডিও ডাউনলোড এবং সাইজ ভ্যালিডেশন
+    let attachment = null;
+    
+    // যদি আগের ফাইল ফাঁকা (0 byte) থাকে, তবে ডিলিট করে দেব
+    if (fs.existsSync(videoPath)) {
+      const stats = fs.statSync(videoPath);
+      if (stats.size < 10000) { // ১০ কিলোবাইটের ছোট মানে ফাঁকা বা করাপ্টেড
+        fs.unlinkSync(videoPath);
+      }
+    }
+
+    if (!fs.existsSync(videoPath)) {
+      try {
+        await downloadFile(videoURLs[index], videoPath);
+        attachment = fs.createReadStream(videoPath);
+      } catch (err) {
+        console.log("[HELP VIDEO ERROR]: Video download failed, sending text only.", err.message);
+      }
+    } else {
+      attachment = fs.createReadStream(videoPath);
+    }
+
+    // --- single command ---
+    if (args[0]) {
+      const query = args[0].toLowerCase();
+
+      const cmd =
+        allCommands.get(query) ||
+        [...allCommands.values()].find(c =>
+          (c.config?.aliases || []).map(a => a.toLowerCase()).includes(query)
+        );
+
+      if (!cmd || !cmd.config) {
+        return message.reply(`❌ Command "${query}" not found.`);
+      }
+
+      const {
+        name, version, category, shortDescription, longDescription, aliases, guide, author
+      } = cmd.config;
+
+      const desc =
+        typeof longDescription === "string"
+          ? longDescription
+          : longDescription?.en || shortDescription?.en || shortDescription || "No description";
+
+      const usage =
+        (typeof guide === "string" ? guide : guide?.en || `{pn}${name}`).replace(/{pn}/g, prefix);
+
+      return message.reply({
+        body:
+          `🌜 COMMAND INFO 🌛\n\n` +
+          `⧃ Name: ${name}\n\n` +
+          `⧃ Category: ${category || "None"}\n\n` +
+          `⧃ Description: ${desc}\n\n` +
+          `⧃ Aliases: ${aliases?.length ? aliases.join(", ") : "None"}\n\n` +
+          `⧃ Usage: ${usage}\n\n` +
+          `⧃ Author: ${author || "Nadu"}\n\n` +
+          `⧃ Version: ${version || "1.0"}`,
+        attachment: attachment
+      });
+    }
+
+    // --- full menu ---
+    let msg = "┍━━━━━━━━━━━━━━━●\n┋ 𓊈◎ NADU X BOT ◎𓊉\n┕━━━━━━━━━━━━━━━●\n\n\n";
+    const sortedCategories = Object.keys(categories).sort();
+
+    for (const cat of sortedCategories) {
+      msg += `╭━━━𓊈 ☞«❮⧪❯»☜ ${toSmallCaps(cat)} 𓊉\n`;
+      const commands = categories[cat].sort();
+
+      for (let i = 0; i < commands.length; i += 2) {
+        const a = toCmdFont(commands[i]);
+        const b = commands[i + 1] ? toCmdFont(commands[i + 1]) : null;
+        msg += b ? `┋✴» ${a}   ✴» ${b}\n` : `┋✴» ${a}\n`;
+      }
+
+      msg += `┕━━━━━━━━━━━━━━●\n\n`;
+    }
+
+    msg +=
+      `┍━━━━━━━━━━━━━━━━━●\n` +
+      ` 𓊈⧪𓊉 Total Commands: ${allCommands.size - 1}\n` +
+      ` 𓊈✴𓊉 Prefix: ${prefix}\n` +
+      ` 𓊈༺𓆩♛𓆪༻𓊉 Owner: 𝗡𝗔𝗗𝗨 \n` +
+      `┕━━━━━━━━━━━━━━━━━●`;
+
+    return message.reply({
+      body: msg,
+      attachment: attachment
+    });
+  }
 };
-			
+
+// ★ নতুন axios downloader
+async function downloadFile(url, dest) {
+  const response = await axios({
+    url,
+    method: "GET",
+    responseType: "stream",
+    timeout: 20000 // ২০ সেকেন্ড টাইমআউট
+  });
+
+  const writer = fs.createWriteStream(dest);
+  response.data.pipe(writer);
+
+  return new Promise((resolve, reject) => {
+    writer.on("finish", resolve);
+    writer.on("error", reject);
+  });
+  }
