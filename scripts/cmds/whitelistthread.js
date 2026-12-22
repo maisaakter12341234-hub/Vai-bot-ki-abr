@@ -7,7 +7,7 @@ module.exports = {
 		name: "whitelistthread",
 		aliases: ["wlt"],
 		version: "1.0.0",
-		author: "0xᴍʀᴋꫝɴɢ_ᴛᴀɴꫝɴ-ɪꜱʟᴀᴍ",
+		author: "Nadim440",
 		countDown: 5,
 		role: 0,
 		description: {
