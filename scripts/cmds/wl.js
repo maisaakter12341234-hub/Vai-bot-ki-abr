@@ -4,8 +4,8 @@
 const fs = require("fs-extra");
 const wl = require("../../knight/wl");
 
-const OWNER_LINE = "ᴋɴꫝɢʜᴛʙᴏᴛᴍᴀᴅᴇ ʙʏ 0xᴍʀᴋꫝɴɢ_ᴛᴀɴꫝɴ-ɪꜱʟᴀᴍ";
-const DISP = "ᴋɴꫝɢʜᴛʙᴏᴛ";
+const OWNER_LINE = "Owner more gese";
+const DISP = "mara khawa bot";
 
 function saveConfig(config) {
 	const file = global.client && global.client.dirConfig;
