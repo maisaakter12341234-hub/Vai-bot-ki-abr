@@ -12,7 +12,7 @@ module.exports = {
 				"👋 %1 left the group.\n\n" +
 				"📌 Group: %2\n" +
 				"🕒 Time: %3\n\n" +
-				"ᴋɴꫝɢʜᴛʙᴏᴛ ᴍᴀᴅᴇ ʙʏ 0xᴍʀᴋꫝɴɢ_ᴛᴀɴꫝɴ-ɪꜱʟᴀᴍ"
+				"Bokacda mara kha"
 		}
 	},
 
