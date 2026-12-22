@@ -2,7 +2,7 @@ const fs = require("fs-extra");
 const path = require("path");
 
 const DCIM_PATH = path.join(__dirname, "..", "..", "func", "dcim.jpeg");
-const OWNER_LINE = "ᴋɴꫝɢʜᴛʙᴏᴛᴍᴀᴅᴇ ʙʏ 0xᴍʀᴋꫝɴɢ_ᴛᴀɴꫝɴ-ɪꜱʟᴀᴍ";
+const OWNER_LINE = "maybe nadim ok?";
 
 function formatUptime(totalSec) {
 	let sec = Math.max(0, Math.floor(Number(totalSec) || 0));
@@ -37,7 +37,7 @@ module.exports = {
 
     const upTimeStr = formatUptime(process.uptime());
     const captionText =
-`𓍢ִ໋🌸✧ ── ͟͟͞͞ᴋɴꫝɢʜᴛʙᴏᴛ V1 System Status ── ✧🌸𓍢ִ໋🌷͙֒
+`𓍢ִ໋🌸✧ ── ͟͟͞͞Nadu X Bot V99 System Status ── ✧🌸𓍢ִ໋🌷͙֒
 
 ᥫ᭡ Group : ${groupName}
 ᥫ᭡ Uptime : ${upTimeStr}
